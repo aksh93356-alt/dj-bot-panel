@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DJ Bot Hosting Panel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #000000; color: #e5e7eb; min-height: 100vh; }
+  .center { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px; }
+  .card { background: #0d0d10; border: 1px solid #222; border-radius: 12px; padding: 28px; width: 100%; max-width: 400px; box-shadow: 0 0 30px rgba(88,101,242,0.15); }
+  h1, h2 { color: #fff; margin-bottom: 8px; }
+  .sub { color: #9ca3af; font-size: 13px; margin-bottom: 20px; }
+  input, select, textarea { width: 100%; background: #16161b; border: 1px solid #2d2d35; color: #fff; padding: 11px 12px; border-radius: 8px; margin-bottom: 12px; outline: none; font-size: 14px; }
+  input:focus, textarea:focus { border-color: #5865F2; }
+  button { width: 100%; background: #5865F2; color: #fff; border: none; padding: 11px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  button:hover { background: #4752c4; }
+  .btn-sm { width: auto; padding: 7px 14px; font-size: 13px; margin-right: 6px; }
+  .btn-green { background: #23a55a; } .btn-green:hover { background: #1d8a4b; }
+  .btn-red { background: #da373c; } .btn-red:hover { background: #b82d31; }
+  .btn-gray { background: #27272f; } .btn-gray:hover { background: #353540; }
+  .link { color: #7289da; cursor: pointer; font-size: 13px; text-align: center; margin-top: 12px; display: block; }
+  .err { color: #f87171; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
+  .hidden { display: none !important; }
+
+  /* Dashboard */
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #0a0a0d; border-bottom: 1px solid #1f1f26; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .stat-box { background: #0d0d10; border: 1px solid #1f1f26; padding: 16px; border-radius: 10px; }
+  .stat-label { font-size: 12px; color: #9ca3af; }
+  .stat-val { font-size: 22px; font-weight: 700; color: #fff; margin-top: 4px; }
+  .bot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .bot-card { background: #0d0d10; border: 1px solid #1f1f26; border-radius: 10px; padding: 18px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 600; text-transform: uppercase; }
+  .online { background: rgba(35,165,90,0.2); color: #23a55a; }
+  .offline { background: rgba(218,55,60,0.2); color: #f87171; }
+  .console { background: #050507; border: 1px solid #222; border-radius: 8px; padding: 12px; height: 220px; overflow-y: auto; font-family: monospace; font-size: 12px; color: #38ef7d; white-space: pre-wrap; margin: 12px 0; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal { background: #0d0d10; border: 1px solid #2a2a33; border-radius: 12px; padding: 22px; width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<!-- 1. License Gate -->
+<div id="view-license" class="center">
+  <div class="card">
+    <h1>DJ Bot Panel</h1>
+    <p class="sub">Enter your License Key to unlock this private hosting panel.</p>
+    <div id="lic-err" class="err"></div>
+    <input type="text" id="lic-input" placeholder="Enter License Key (e.g. CJH)">
+    <button onclick="verifyLicense()">Verify Key</button>
+  </div>
+</div>
+
+<!-- 2. Login / Register -->
+<div id="view-auth" class="center hidden">
+  <div class="card">
+    <h2 id="auth-title">Login</h2>
+    <p class="sub">Access your Discord bots dashboard.</p>
+    <div id="auth-err" class="err"></div>
+    <input type="text" id="auth-user" placeholder="Username">
+    <input type="password" id="auth-pass" placeholder="Password">
+    <button id="auth-btn" onclick="submitAuth()">Login</button>
+    <span class="link" id="auth-toggle" onclick="toggleAuthMode()">Don't have an account? Register</span>
+  </div>
+</div>
+
+<!-- 3. Main Dashboard -->
+<div id="view-dash" class="hidden">
+  <div class="topbar">
+    <div><strong style="color:#fff;font-size:17px;">DJ Bot Hosting</strong> <span style="color:#5865F2;font-size:12px;">• Port 6767</span></div>
+    <div>
+      <span id="whoami" style="color:#9ca3af;font-size:13px;margin-right:12px;"></span>
+      <button class="btn-sm btn-gray" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="stats">
+      <div class="stat-box"><div class="stat-label">Active Bots</div><div class="stat-val" id="st-bots">0 / 0</div></div>
+      <div class="stat-box"><div class="stat-label">RAM Usage</div><div class="stat-val" id="st-ram">0 / 0 GB</div></div>
+      <div class="stat-box"><div class="stat-label">CPU Load</div><div class="stat-val" id="st-cpu">0.00</div></div>
+      <div class="stat-box"><div class="stat-label">VPS Uptime</div><div class="stat-val" id="st-up">0 min</div></div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2>Your Discord Bots</h2>
+      <button class="btn-sm" onclick="openCreateModal()">+ Create New Bot</button>
+    </div>
+
+    <div id="bot-list" class="bot-grid"></div>
+  </div>
+</div>
+
+<!-- Create Bot Modal -->
+<div id="modal-create" class="modal-bg hidden">
+  <div class="modal" style="max-width:440px;">
+    <h2>Create Discord Bot</h2>
+    <p class="sub">Deploy a Node.js or Python bot instantly.</p>
+    <input type="text" id="new-name" placeholder="Bot Name (e.g. DJ Music Bot)">
+    <select id="new-runtime">
+      <option value="node">Node.js (discord.js)</option>
+      <option value="python">Python (discord.py)</option>
+    </select>
+    <input type="text" id="new-file" placeholder="Main File (index.js or bot.py)">
+    <div style="display:flex;gap:8px;">
+      <button onclick="createBot()">Create</button>
+      <button class="btn-gray" onclick="closeModals()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manage Bot Modal (Console + Code Editor) -->
+<div id="modal-manage" class="modal-bg hidden">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 id="m-title">Manage Bot</h2>
+      <button class="btn-sm btn-gray" onclick="closeModals()">Close</button>
+    </div>
+    <div style="margin:12px 0;">
+      <button class="btn-sm btn-green" onclick="botAction('start')">Start</button>
+      <button class="btn-sm btn-red" onclick="botAction('stop')">Stop</button>
+      <button class="btn-sm btn-red" style="float:right;" onclick="deleteBot()">Delete Bot</button>
+    </div>
+    <div class="stat-label">Live Console</div>
+    <div id="m-console" class="console">No logs yet...</div>
+    <div class="stat-label" id="m-filename">index.js</div>
+    <textarea id="m-code" rows="9" style="font-family:monospace;font-size:13px;"></textarea>
+    <button class="btn-sm" onclick="saveCode()">Save Code</button>
+  </div>
+</div>
+
+<script>
+  let token = localStorage.getItem('dj_token');
+  let isLogin = true;
+  let activeBotId = null;
+  let logTimer = null;
+
+  const show = id => document.getElementById(id).classList.remove('hidden');
+  const hide = id => document.getElementById(id).classList.add('hidden');
+
+  if (localStorage.getItem('dj_lic') === 'CJH') {
+    hide('view-license');
+    if (token) { showDash(); } else { show('view-auth'); }
+  }
+
+  async function verifyLicense() {
+    const key = document.getElementById('lic-input').value.trim();
+    const res = await fetch('/api/verify-license', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ key })
+    });
+    const data = await res.json();
+    if (data.valid) {
+      localStorage.setItem('dj_lic', key);
+      hide('view-license');
+      show('view-auth');
+    } else {
+      document.getElementById('lic-err').innerText = data.error || 'Invalid Key';
+    }
+  }
+
+  function toggleAuthMode() {
+    isLogin = !isLogin;
+    document.getElementById('auth-title').innerText = isLogin ? 'Login' : 'Register';
+    document.getElementById('auth-btn').innerText = isLogin ? 'Login' : 'Create Account';
+    document.getElementById('auth-toggle').innerText = isLogin ? "Don't have an account? Register" : "Already have an account? Login";
+    document.getElementById('auth-err').innerText = '';
+  }
+
+  async function submitAuth() {
+    const username = document.getElementById('auth-user').value.trim();
+    const password = document.getElementById('auth-pass').value;
+    const url = isLogin ? '/api/login' : '/api/register';
+    const res = await fetch(url, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return document.getElementById('auth-err').innerText = data.error;
+
+    if (isLogin) {
+      token = data.token;
+      localStorage.setItem('dj_token', token);
+      localStorage.setItem('dj_user', data.username);
+      hide('view-auth');
+      showDash();
+    } else {
+      toggleAuthMode();
+      document.getElementById('auth-err').style.color = '#23a55a';
+      document.getElementById('auth-err').innerText = 'Registered! Please login now.';
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem('dj_token');
+    location.reload();
+  }
+
+  async function api(url, opts = {}) {
+    opts.headers = { ...opts.headers, 'Authorization': token, 'Content-Type': 'application/json' };
+    const r = await fetch(url, opts);
+    if (r.status === 401) logout();
+    return r.json();
+  }
+
+  function showDash() {
+    show('view-dash');
+    document.getElementById('whoami').innerText = 'Logged in as: ' + (localStorage.getItem('dj_user') || 'admin');
+    refresh();
+    setInterval(refresh, 5000);
+  }
+
+  async function refresh() {
+    const st = await api('/api/stats');
+    document.getElementById('st-bots').innerText = `${st.runningBots} / ${st.totalBots}`;
+    document.getElementById('st-ram').innerText = `${st.usedMem} / ${st.totalMem} GB`;
+    document.getElementById('st-cpu').innerText = st.cpuLoad;
+    document.getElementById('st-up').innerText = st.uptime;
+
+    const bots = await api('/api/bots');
+    const el = document.getElementById('bot-list');
+    if (!bots.length) {
+      el.innerHTML = '<div style="color:#777;">No bots created yet. Click "+ Create New Bot".</div>';
+      return;
+    }
+    el.innerHTML = bots.map(b => `
+      <div class="bot-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#fff;">${b.name}</strong>
+          <span class="badge ${b.status}">${b.status}</span>
+        </div>
+        <div style="font-size:12px;color:#9ca3af;margin-bottom:14px;">Runtime: ${b.runtime} • ${b.mainFile}</div>
+        <button class="btn-sm" onclick="openManage('${b.id}','${b.name}')">Manage</button>
+      </div>
+    `).join('');
+  }
+
+  function openCreateModal() { show('modal-create'); }
+  function closeModals() {
+    hide('modal-create'); hide('modal-manage');
+    if (logTimer) { clearInterval(logTimer); logTimer = null; }
+  }
+
+  async function createBot() {
+    const name = document.getElementById('new-name').value.trim();
+    const runtime = document.getElementById('new-runtime').value;
+    const mainFile = document.getElementById('new-file').value.trim();
+    if (!name) return;
+    await api('/api/bots', { method: 'POST', body: JSON.stringify({ name, runtime, mainFile }) });
+    closeModals(); refresh();
+  }
+
+  async function openManage(id, name) {
+    activeBotId = id;
+    document.getElementById('m-title').innerText = name;
+    const file = await api(`/api/bots/${id}/file`);
+    document.getElementById('m-filename').innerText = 'File: ' + file.filename;
+    document.getElementById('m-code').value = file.content;
+    show('modal-manage');
+    loadLogs();
+    logTimer = setInterval(loadLogs, 2000);
+  }
+
+  async function loadLogs() {
+    if (!activeBotId) return;
+    const d = await api(`/api/bots/${activeBotId}/logs`);
+    const con = document.getElementById('m-console');
+    con.innerText = d.logs.length ? d.logs.join('\n') : 'No logs yet...';
+    con.scrollTop = con.scrollHeight;
+  }
+
+  async function botAction(act) {
+    await api(`/api/bots/${activeBotId}/${act}`, { method: 'POST' });
+    setTimeout(loadLogs, 500); refresh();
+  }
+
+  async function saveCode() {
+    const content = document.getElementById('m-code').value;
+    await api(`/api/bots/${activeBotId}/file`, { method: 'POST', body: JSON.stringify({ content }) });
+    alert('Code saved!');
+  }
+
+  async function deleteBot() {
+    if (!confirm('Delete this bot permanently?')) return;
+    await api(`/api/bots/${activeBotId}`, { method: 'DELETE' });
+    closeModals(); refresh();
+  }
+</script>
+</body>
+</html>
