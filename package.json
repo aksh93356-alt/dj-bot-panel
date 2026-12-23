@@ -1,0 +1,9 @@
+{
+  "name": "dj-bot-panel",
+  "version": "1.0.0",
+  "description": "Private Discord Bot Hosting Panel (Port 6767)",
+  "main": "server.js",
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
